@@ -15,6 +15,9 @@ const MESSAGES: Record<string, string> = {
   [Codes.PLANNING_EVENT_OUT_OF_RANGE]:
     'Event is outside the planning time range',
   [Codes.PLANNING_EVENT_OUTSIDE_DAYS]: 'Event day is outside the planning days',
+  [Codes.PLANNING_EVENT_DAY_NOT_IN_SERIES]: 'Day is not part of the event',
+  [Codes.PLANNING_EVENT_NOT_A_SERIES]:
+    'Event has a single day and cannot be detached',
   [Codes.PLANNING_CATEGORY_NOT_IN_PLANNING]:
     'Category does not belong to this planning',
   [Codes.PLANNING_LIMIT_PLANNINGS]: 'Maximum number of plannings reached',

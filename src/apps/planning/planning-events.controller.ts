@@ -31,6 +31,8 @@ import { PlanningPermissions } from './planning.permissions.js';
 import { PlanningEventsService } from './planning-events.service.js';
 import {
   CreatePlanningEventDto,
+  DetachPlanningEventDto,
+  DetachPlanningEventResponseDto,
   PlanningEventResponseDto,
   UpdatePlanningEventDto,
 } from './dto/planning-event.dto.js';
@@ -54,7 +56,14 @@ const EVENT_NOT_FOUND = {
 };
 
 const EVENT_RULES =
-  'Validation failed (validation.failed), end not after start (planning.event.invalid_time_range), day outside the planning days (planning.event.outside_days), outside the planning range (planning.event.out_of_range), or category of another planning (planning.category.not_in_planning)';
+  'Validation failed (validation.failed), end not after start (planning.event.invalid_time_range), a day outside the planning days (planning.event.outside_days, params.day), outside the planning range (planning.event.out_of_range), or category of another planning (planning.category.not_in_planning)';
+
+const LIMIT_REACHED = {
+  status: 409,
+  description:
+    'Maximum number of blocks reached (sum of the days of all events) — code: planning.limit.events, params.max',
+  type: ErrorResponseDto,
+};
 
 @ApiTags('Planning')
 @ApiAuthErrors()
@@ -71,12 +80,7 @@ export class PlanningEventsController {
   @ApiResponse({ status: 201, type: PlanningEventResponseDto })
   @ApiValidationError(EVENT_RULES)
   @ApiResponse(PLANNING_NOT_FOUND)
-  @ApiResponse({
-    status: 409,
-    description:
-      'Maximum number of events reached — code: planning.limit.events, params.max',
-    type: ErrorResponseDto,
-  })
+  @ApiResponse(LIMIT_REACHED)
   @ApiInvalidIdError()
   @Post()
   create(
@@ -90,11 +94,12 @@ export class PlanningEventsController {
   @ApiOperation({
     summary: 'Update or move an event',
     description:
-      'Partial update; the resulting event is checked against the planning rules.',
+      'Partial update; the resulting event is checked against the planning rules. days, when sent, replaces the whole list (removing one day of a series = days without it).',
   })
   @ApiResponse({ status: 200, type: PlanningEventResponseDto })
   @ApiValidationError(EVENT_RULES)
   @ApiResponse(EVENT_NOT_FOUND)
+  @ApiResponse(LIMIT_REACHED)
   @ApiInvalidIdError()
   @Patch(':eventId')
   update(
@@ -104,6 +109,28 @@ export class PlanningEventsController {
     @Body() dto: UpdatePlanningEventDto,
   ) {
     return this.eventsService.update(user.id, id, eventId, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Detach one day of a series',
+    description:
+      'In one transaction: removes day from the series and creates event in its place (edit "this day only", drag and drop of a series block).',
+  })
+  @ApiResponse({ status: 201, type: DetachPlanningEventResponseDto })
+  @ApiValidationError(
+    `${EVENT_RULES} for event (validation keys prefixed with event.), day not in the series (planning.event.day_not_in_series), or series of a single day (planning.event.not_a_series)`,
+  )
+  @ApiResponse(EVENT_NOT_FOUND)
+  @ApiResponse(LIMIT_REACHED)
+  @ApiInvalidIdError()
+  @Post(':eventId/detach')
+  detach(
+    @CurrentUser() user: CachedUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param('eventId', new ParseUUIDPipe({ version: '7' })) eventId: string,
+    @Body() dto: DetachPlanningEventDto,
+  ) {
+    return this.eventsService.detach(user.id, id, eventId, dto);
   }
 
   @ApiOperation({ summary: 'Delete an event' })

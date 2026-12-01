@@ -136,7 +136,7 @@ export class PlanningResponseDto extends PlanningSummaryResponseDto {
 
   @ApiProperty({
     type: () => [PlanningEventResponseDto],
-    description: 'Sorted by day then startMinute',
+    description: 'Sorted by startMinute then id',
   })
   events: PlanningEventResponseDto[];
 }

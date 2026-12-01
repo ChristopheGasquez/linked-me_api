@@ -14,7 +14,7 @@ export const planningSummarySelect = {
 
 export const planningEventSelect = {
   id: true,
-  day: true,
+  days: true,
   startMinute: true,
   endMinute: true,
   title: true,
@@ -33,6 +33,6 @@ export const planningDetailSelect = {
   },
   events: {
     select: planningEventSelect,
-    orderBy: [{ day: 'asc' }, { startMinute: 'asc' }],
+    orderBy: [{ startMinute: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.PlanningSelect;

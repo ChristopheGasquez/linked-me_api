@@ -63,6 +63,11 @@ const PROTECTED_ROUTES: ProtectedRoute[] = [
     permissions: [P.REALM_PLANNING],
   },
   {
+    method: 'post',
+    path: `/plannings/${NO_ID}/events/${NO_ID}/detach`,
+    permissions: [P.REALM_PLANNING],
+  },
+  {
     method: 'delete',
     path: `/plannings/${NO_ID}/events/${NO_ID}`,
     permissions: [P.REALM_PLANNING],
