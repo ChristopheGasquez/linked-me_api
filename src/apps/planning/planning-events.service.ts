@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { PlanningConstants as C } from './planning.constants.js';
 import { PlanningResponseCodes as Codes } from './planning.response-codes.js';
-import { eventSlotError } from './planning-rules.js';
+import {
+  eventSlotError,
+  type EventSlot,
+  type PlanningFrame,
+} from './planning-rules.js';
 import {
   eventNotFound,
   planningBadRequest,
@@ -12,8 +17,20 @@ import {
 import { planningEventSelect } from './planning.selects.js';
 import type {
   CreatePlanningEventDto,
+  DetachPlanningEventDto,
   UpdatePlanningEventDto,
 } from './dto/planning-event.dto.js';
+
+const eventData = (planningId: string, dto: CreatePlanningEventDto) => ({
+  planningId,
+  days: dto.days,
+  startMinute: dto.startMinute,
+  endMinute: dto.endMinute,
+  title: dto.title,
+  categoryId: dto.categoryId ?? null,
+  location: dto.location ?? null,
+  description: dto.description ?? null,
+});
 
 @Injectable()
 export class PlanningEventsService {
@@ -26,29 +43,11 @@ export class PlanningEventsService {
   ) {
     const planning = await this.findOwnedPlanning(ownerId, planningId);
     await this.assertCategoryInPlanning(planningId, dto.categoryId);
-    const error = eventSlotError(dto, planning);
-    if (error) throw planningBadRequest(error);
-
-    const count = await this.prisma.planningEvent.count({
-      where: { planningId },
-    });
-    if (count >= C.MAX_EVENTS_PER_PLANNING) {
-      throw planningConflict(Codes.PLANNING_LIMIT_EVENTS, {
-        max: C.MAX_EVENTS_PER_PLANNING,
-      });
-    }
+    this.assertSlot(dto, planning);
+    await this.assertBlocksLimit(this.prisma, planningId, dto.days.length);
 
     return this.prisma.planningEvent.create({
-      data: {
-        planningId,
-        day: dto.day,
-        startMinute: dto.startMinute,
-        endMinute: dto.endMinute,
-        title: dto.title,
-        categoryId: dto.categoryId ?? null,
-        location: dto.location ?? null,
-        description: dto.description ?? null,
-      },
+      data: eventData(planningId, dto),
       select: planningEventSelect,
     });
   }
@@ -62,25 +61,72 @@ export class PlanningEventsService {
     const planning = await this.findOwnedPlanning(ownerId, planningId);
     const event = await this.prisma.planningEvent.findFirst({
       where: { id: eventId, planningId },
-      select: { day: true, startMinute: true, endMinute: true },
+      select: { days: true, startMinute: true, endMinute: true },
     });
     if (!event) throw eventNotFound();
 
     await this.assertCategoryInPlanning(planningId, dto.categoryId);
-    const error = eventSlotError(
+    this.assertSlot(
       {
-        day: dto.day ?? event.day,
+        days: dto.days ?? event.days,
         startMinute: dto.startMinute ?? event.startMinute,
         endMinute: dto.endMinute ?? event.endMinute,
       },
       planning,
     );
-    if (error) throw planningBadRequest(error);
+    if (dto.days) {
+      await this.assertBlocksLimit(
+        this.prisma,
+        planningId,
+        dto.days.length - event.days.length,
+      );
+    }
 
     return this.prisma.planningEvent.update({
       where: { id: eventId },
       data: dto,
       select: planningEventSelect,
+    });
+  }
+
+  // Atomic: the day never leaves the series without its replacement
+  async detach(
+    ownerId: string,
+    planningId: string,
+    eventId: string,
+    dto: DetachPlanningEventDto,
+  ) {
+    const planning = await this.findOwnedPlanning(ownerId, planningId);
+
+    return this.prisma.$transaction(async (tx) => {
+      // Concurrent detaches of the same series must not overwrite each other's days
+      await tx.$queryRaw`SELECT 1 FROM "planning"."events" WHERE "id" = ${eventId}::uuid FOR UPDATE`;
+      const series = await tx.planningEvent.findFirst({
+        where: { id: eventId, planningId },
+        select: { days: true },
+      });
+      if (!series) throw eventNotFound();
+      if (!series.days.includes(dto.day)) {
+        throw planningBadRequest(Codes.PLANNING_EVENT_DAY_NOT_IN_SERIES);
+      }
+      if (series.days.length === 1) {
+        throw planningBadRequest(Codes.PLANNING_EVENT_NOT_A_SERIES);
+      }
+
+      await this.assertCategoryInPlanning(planningId, dto.event.categoryId);
+      this.assertSlot(dto.event, planning);
+      await this.assertBlocksLimit(tx, planningId, dto.event.days.length - 1);
+
+      const updated = await tx.planningEvent.update({
+        where: { id: eventId },
+        data: { days: series.days.filter((d) => d !== dto.day) },
+        select: planningEventSelect,
+      });
+      const event = await tx.planningEvent.create({
+        data: eventData(planningId, dto.event),
+        select: planningEventSelect,
+      });
+      return { series: updated, event };
     });
   }
 
@@ -117,6 +163,30 @@ export class PlanningEventsService {
     });
     if (!planning) throw planningNotFound();
     return planning;
+  }
+
+  private assertSlot(slot: EventSlot, planning: PlanningFrame) {
+    const error = eventSlotError(slot, planning);
+    if (error) throw planningBadRequest(error.code, error.params);
+  }
+
+  // The limit counts displayed blocks: one per day of each event
+  private async assertBlocksLimit(
+    db: Prisma.TransactionClient,
+    planningId: string,
+    added: number,
+  ) {
+    if (added <= 0) return;
+    const events = await db.planningEvent.findMany({
+      where: { planningId },
+      select: { days: true },
+    });
+    const total = events.reduce((sum, e) => sum + e.days.length, 0);
+    if (total + added > C.MAX_EVENTS_PER_PLANNING) {
+      throw planningConflict(Codes.PLANNING_LIMIT_EVENTS, {
+        max: C.MAX_EVENTS_PER_PLANNING,
+      });
+    }
   }
 
   private async assertCategoryInPlanning(

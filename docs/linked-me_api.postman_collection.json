@@ -1121,7 +1121,7 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"name\": \"Planning Lucas\",\n    \"firstDay\": 1,\n    \"dayCount\": 5,\n    \"startMinute\": 480,\n    \"endMinute\": 1080,\n    \"categories\": [\n        {\n            \"name\": \"Vert\",\n            \"color\": 1\n        },\n        {\n            \"name\": \"Orange\",\n            \"color\": 2\n        },\n        {\n            \"name\": \"Bleu\",\n            \"color\": 3\n        },\n        {\n            \"name\": \"Violet\",\n            \"color\": 4\n        },\n        {\n            \"name\": \"Jaune\",\n            \"color\": 5\n        }\n    ],\n    \"events\": [\n        {\n            \"day\": 1,\n            \"startMinute\": 510,\n            \"endMinute\": 990,\n            \"title\": \"École\",\n            \"categoryIndex\": 2\n        }\n    ]\n}",
+							"raw": "{\n    \"name\": \"Planning Lucas\",\n    \"firstDay\": 1,\n    \"dayCount\": 5,\n    \"startMinute\": 480,\n    \"endMinute\": 1080,\n    \"categories\": [\n        {\n            \"name\": \"Vert\",\n            \"color\": 1\n        },\n        {\n            \"name\": \"Orange\",\n            \"color\": 2\n        },\n        {\n            \"name\": \"Bleu\",\n            \"color\": 3\n        },\n        {\n            \"name\": \"Violet\",\n            \"color\": 4\n        },\n        {\n            \"name\": \"Jaune\",\n            \"color\": 5\n        }\n    ],\n    \"events\": [\n        {\n            \"days\": [1, 2, 3, 4, 5],\n            \"startMinute\": 510,\n            \"endMinute\": 990,\n            \"title\": \"École\",\n            \"categoryIndex\": 2\n        }\n    ]\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -1212,7 +1212,7 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"day\": 1,\n    \"startMinute\": 510,\n    \"endMinute\": 990,\n    \"title\": \"École\",\n    \"categoryId\": null,\n    \"location\": null,\n    \"description\": null\n}",
+							"raw": "{\n    \"days\": [1, 2, 3, 4, 5],\n    \"startMinute\": 510,\n    \"endMinute\": 990,\n    \"title\": \"École\",\n    \"categoryId\": null,\n    \"location\": null,\n    \"description\": null\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -1241,7 +1241,37 @@
 						},
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"day\": 2,\n    \"startMinute\": 525,\n    \"endMinute\": 1005\n}",
+							"raw": "{\n    \"days\": [1, 2, 4, 5],\n    \"startMinute\": 525,\n    \"endMinute\": 1005\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "plannings/:id/events/:eventId/detach",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/plannings/{{planningId}}/events/{{eventId}}/detach",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"plannings",
+								"{{planningId}}",
+								"events",
+								"{{eventId}}",
+								"detach"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"day\": 3,\n    \"event\": {\n        \"days\": [\n            3\n        ],\n        \"startMinute\": 840,\n        \"endMinute\": 900,\n        \"title\": \"Judo\",\n        \"categoryId\": null,\n        \"location\": null,\n        \"description\": null\n    }\n}",
 							"options": {
 								"raw": {
 									"language": "json"

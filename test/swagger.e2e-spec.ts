@@ -275,6 +275,36 @@ describe('Swagger docs (e2e)', () => {
         [...new Set(planningRoutes)].sort(),
       );
     });
+
+    it('/docs/planning documents days as a list of 1 to 7 distinct ISO days, and no day', () => {
+      const schemas = planning.components?.schemas ?? {};
+      const days = {
+        type: 'array',
+        items: { type: 'integer', minimum: 1, maximum: 7 },
+        minItems: 1,
+        maxItems: 7,
+        uniqueItems: true,
+      };
+
+      for (const dto of [
+        'CreatePlanningEventDto',
+        'InitialPlanningEventDto',
+        'UpdatePlanningEventDto',
+      ]) {
+        expect(schemas[dto]?.properties?.days).toMatchObject(days);
+        expect(schemas[dto]?.properties).not.toHaveProperty('day');
+      }
+      expect(schemas.PlanningEventResponseDto?.properties).toHaveProperty(
+        'days',
+      );
+      expect(schemas.PlanningEventResponseDto?.properties).not.toHaveProperty(
+        'day',
+      );
+      expect(schemas.CreatePlanningEventDto?.required).toContain('days');
+      expect(schemas.UpdatePlanningEventDto?.required ?? []).not.toContain(
+        'days',
+      );
+    });
   });
 
   // ─────────────────────────────────────────────────────────────

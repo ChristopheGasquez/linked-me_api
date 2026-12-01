@@ -2,7 +2,8 @@
 export const PlanningConstants = {
   MAX_PLANNINGS_PER_USER: 50,
   MAX_CATEGORIES_PER_PLANNING: 20,
-  MAX_EVENTS_PER_PLANNING: 500,
+  // Counts displayed blocks: an event spanning 5 days counts 5
+  MAX_EVENTS_PER_PLANNING: 250,
   // Category color = hue index of the front theme palette, not a color code
   COLOR_MIN: 1,
   COLOR_MAX: 10,

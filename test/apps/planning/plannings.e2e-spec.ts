@@ -11,7 +11,7 @@ import {
 
 type Event = {
   id: string;
-  day: number;
+  days: number[];
   startMinute: number;
   endMinute: number;
   title: string;
@@ -19,7 +19,7 @@ type Event = {
 };
 
 const event = (day: number, startMinute: number, endMinute: number) => ({
-  day,
+  days: [day],
   startMinute,
   endMinute,
   title: `Event ${day} ${startMinute}`,
@@ -118,7 +118,7 @@ describe('Plannings (e2e)', () => {
       const [ecole, sport] = res.body.categories;
       expect(res.body.events).toEqual([
         expect.objectContaining({
-          day: 1,
+          days: [1],
           startMinute: 510,
           endMinute: 990,
           title: 'École',
@@ -126,7 +126,7 @@ describe('Plannings (e2e)', () => {
         }),
         expect.objectContaining({ title: 'Judo', categoryId: sport.id }),
         expect.objectContaining({
-          day: 5,
+          days: [5],
           startMinute: 967,
           endMinute: 1027,
           title: 'Goûter',
@@ -145,10 +145,74 @@ describe('Plannings (e2e)', () => {
         firstDay: 5,
         dayCount: 4,
         categories: [],
-        events: [event(7, 600, 660), event(1, 600, 660)],
+        events: [event(7, 600, 660), event(1, 700, 760)],
       }).expect(201);
 
-      expect(res.body.events.map((e: Event) => e.day)).toEqual([1, 7]);
+      expect(res.body.events.map((e: Event) => e.days)).toEqual([[7], [1]]);
+    });
+
+    it('201 creates series, their days in ISO order', async () => {
+      const { call } = await newUser();
+
+      const res = await call('post', '/plannings', {
+        ...FRAME,
+        categories: [],
+        events: [{ ...event(1, 510, 990), days: [5, 1, 2, 4, 3] }],
+      }).expect(201);
+
+      expect(res.body.events).toEqual([
+        expect.objectContaining({
+          days: [1, 2, 3, 4, 5],
+          title: 'Event 1 510',
+        }),
+      ]);
+    });
+
+    it('400 planning.event.outside_days with the day and the index of the initial event', async () => {
+      const { call } = await newUser();
+
+      const res = await call('post', '/plannings', {
+        ...FRAME,
+        categories: [],
+        events: [event(1, 600, 660), { ...event(1, 600, 660), days: [2, 7] }],
+      }).expect(400);
+
+      expect(res.body).toMatchObject({
+        code: 'planning.event.outside_days',
+        params: { day: 7, index: 1 },
+      });
+    });
+
+    it('409 planning.limit.events beyond 250 blocks (sum of the days), and nothing is created', async () => {
+      const { call } = await newUser();
+      const series = { ...event(1, 600, 660), days: [1, 2, 3, 4, 5] };
+
+      const res = await call('post', '/plannings', {
+        ...FRAME,
+        categories: [],
+        events: [
+          ...Array.from({ length: 50 }, () => series),
+          event(1, 600, 660),
+        ],
+      }).expect(409);
+
+      expect(res.body).toMatchObject({
+        code: 'planning.limit.events',
+        params: { max: 250 },
+      });
+      const list = await call('get', '/plannings').expect(200);
+      expect(list.body.meta.total).toBe(0);
+    });
+
+    it('201 with exactly 250 blocks', async () => {
+      const { call } = await newUser();
+      const series = { ...event(1, 600, 660), days: [1, 2, 3, 4, 5] };
+
+      await call('post', '/plannings', {
+        ...FRAME,
+        categories: [],
+        events: Array.from({ length: 50 }, () => series),
+      }).expect(201);
     });
 
     it.each([
@@ -369,7 +433,7 @@ describe('Plannings (e2e)', () => {
   // GET /plannings/:id
   // ─────────────────────────────────────────────────────────────
   describe('GET /plannings/:id', () => {
-    it('200 returns the planning with its categories and its events sorted by day then start', async () => {
+    it('200 returns the planning with its categories and its events sorted by start', async () => {
       const me = await newUser();
       const planning = await createPlanning(t, me.accessToken, {
         events: [event(2, 600, 660), event(1, 900, 960), event(1, 480, 540)],
@@ -378,13 +442,13 @@ describe('Plannings (e2e)', () => {
       const res = await me.call('get', `/plannings/${planning.id}`).expect(200);
 
       expect(res.body.categories).toHaveLength(5);
-      expect(res.body.events.map((e: Event) => [e.day, e.startMinute])).toEqual(
-        [
-          [1, 480],
-          [1, 900],
-          [2, 600],
-        ],
-      );
+      expect(
+        res.body.events.map((e: Event) => [e.days, e.startMinute]),
+      ).toEqual([
+        [[1], 480],
+        [[2], 600],
+        [[1], 900],
+      ]);
       expect(res.body.events[0]).not.toHaveProperty('planningId');
       expect(res.body).not.toHaveProperty('ownerId');
     });
@@ -436,7 +500,7 @@ describe('Plannings (e2e)', () => {
         ],
         events: [
           { ...event(1, 600, 660), categoryIndex: 0 },
-          { ...event(2, 600, 660), categoryIndex: 2 },
+          { ...event(2, 700, 760), categoryIndex: 2 },
         ],
       });
       const [bleu, vert, musique] = planning.categories;
@@ -458,8 +522,8 @@ describe('Plannings (e2e)', () => {
         { id: expect.any(String), name: 'Danse', color: 2, position: 2 },
       ]);
       expect(res.body.events).toEqual([
-        expect.objectContaining({ day: 1, categoryId: bleu.id }),
-        expect.objectContaining({ day: 2, categoryId: null }),
+        expect.objectContaining({ days: [1], categoryId: bleu.id }),
+        expect.objectContaining({ days: [2], categoryId: null }),
       ]);
       expect(
         await t.prisma.planningCategory.findUnique({
@@ -535,7 +599,7 @@ describe('Plannings (e2e)', () => {
     it('200 deletes the events of removed days only', async () => {
       const me = await newUser();
       const planning = await createPlanning(t, me.accessToken, {
-        events: [event(1, 600, 660), event(4, 600, 660), event(5, 600, 660)],
+        events: [event(1, 600, 660), event(4, 700, 760), event(5, 800, 860)],
       });
 
       const res = await me
@@ -547,7 +611,57 @@ describe('Plannings (e2e)', () => {
         .expect(200);
 
       expect(res.body.dayCount).toBe(4);
-      expect(res.body.events.map((e: Event) => e.day)).toEqual([1, 4]);
+      expect(res.body.events.map((e: Event) => e.days)).toEqual([[1], [4]]);
+    });
+
+    it('200 removes the removed days from series, deleting an event only when no day is left', async () => {
+      const me = await newUser();
+      const planning = await createPlanning(t, me.accessToken, {
+        events: [
+          { ...event(1, 600, 660), days: [1, 4, 5] },
+          { ...event(1, 700, 760), days: [4, 5] },
+          { ...event(1, 800, 860), days: [5] },
+          { ...event(1, 900, 960), days: [1, 2] },
+        ],
+      });
+      const [shortened, emptied, , untouched] = planning.events;
+
+      const res = await me
+        .call('put', `/plannings/${planning.id}`, {
+          ...FRAME,
+          dayCount: 3,
+          categories: DEFAULT_CATEGORIES,
+        })
+        .expect(200);
+
+      expect(
+        res.body.events.map((e: Event) => ({ id: e.id, days: e.days })),
+      ).toEqual([
+        { id: shortened.id, days: [1] },
+        { id: untouched.id, days: [1, 2] },
+      ]);
+      expect(
+        await t.prisma.planningEvent.findUnique({ where: { id: emptied.id } }),
+      ).toBeNull();
+    });
+
+    it('200 leaves series untouched when no day is removed', async () => {
+      const me = await newUser();
+      const planning = await createPlanning(t, me.accessToken, {
+        events: [{ ...event(1, 600, 660), days: [1, 3, 5] }],
+      });
+
+      const res = await me
+        .call('put', `/plannings/${planning.id}`, {
+          ...FRAME,
+          name: 'Renamed',
+          categories: DEFAULT_CATEGORIES,
+        })
+        .expect(200);
+
+      expect(res.body.events).toEqual([
+        expect.objectContaining({ days: [1, 3, 5] }),
+      ]);
     });
 
     it('200 handles removed days on a sequence wrapping past Sunday', async () => {
@@ -556,7 +670,7 @@ describe('Plannings (e2e)', () => {
       const planning = await createPlanning(t, me.accessToken, {
         firstDay: 5,
         dayCount: 4,
-        events: [event(5, 600, 660), event(7, 600, 660), event(1, 600, 660)],
+        events: [event(5, 600, 660), event(7, 700, 760), event(1, 800, 860)],
       });
 
       // Saturday to Tuesday: Friday is removed
@@ -569,7 +683,7 @@ describe('Plannings (e2e)', () => {
         })
         .expect(200);
 
-      expect(res.body.events.map((e: Event) => e.day)).toEqual([1, 7]);
+      expect(res.body.events.map((e: Event) => e.days)).toEqual([[7], [1]]);
     });
 
     it('200 clips events partly outside a reduced range and deletes those fully outside', async () => {
@@ -595,7 +709,9 @@ describe('Plannings (e2e)', () => {
         .expect(200);
 
       expect(
-        res.body.events.map((e: Event) => [e.day, e.startMinute, e.endMinute]),
+        res.body.events
+          .map((e: Event) => [e.days[0], e.startMinute, e.endMinute])
+          .sort((a: number[], b: number[]) => a[0] - b[0]),
       ).toEqual([
         [1, 960, 1020],
         [2, 540, 600],

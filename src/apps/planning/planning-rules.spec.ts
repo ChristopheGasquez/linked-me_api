@@ -64,62 +64,107 @@ describe('planning rules', () => {
   describe('eventSlotError', () => {
     it('should reject an end equal to the start', () => {
       expect(
-        eventSlotError({ day: 1, startMinute: 600, endMinute: 600 }, weekdays),
-      ).toBe('planning.event.invalid_time_range');
+        eventSlotError(
+          { days: [1], startMinute: 600, endMinute: 600 },
+          weekdays,
+        ),
+      ).toEqual({ code: 'planning.event.invalid_time_range' });
     });
 
     it('should reject an end before the start', () => {
       expect(
-        eventSlotError({ day: 1, startMinute: 540, endMinute: 480 }, weekdays),
-      ).toBe('planning.event.invalid_time_range');
+        eventSlotError(
+          { days: [1], startMinute: 540, endMinute: 480 },
+          weekdays,
+        ),
+      ).toEqual({ code: 'planning.event.invalid_time_range' });
     });
 
-    it('should reject a day outside the planning', () => {
+    it('should reject a day outside the planning, with that day', () => {
       expect(
-        eventSlotError({ day: 6, startMinute: 600, endMinute: 660 }, weekdays),
-      ).toBe('planning.event.outside_days');
+        eventSlotError(
+          { days: [6], startMinute: 600, endMinute: 660 },
+          weekdays,
+        ),
+      ).toEqual({ code: 'planning.event.outside_days', params: { day: 6 } });
+    });
+
+    it('should reject a series with one day outside the planning, reporting the first one', () => {
+      expect(
+        eventSlotError(
+          { days: [1, 3, 6, 7], startMinute: 600, endMinute: 660 },
+          weekdays,
+        ),
+      ).toEqual({ code: 'planning.event.outside_days', params: { day: 6 } });
+    });
+
+    it('should accept a series within the planning days', () => {
+      expect(
+        eventSlotError(
+          { days: [1, 2, 3, 4, 5], startMinute: 510, endMinute: 990 },
+          weekdays,
+        ),
+      ).toBeNull();
+    });
+
+    it('should accept a series on a sequence wrapping past Sunday', () => {
+      expect(
+        eventSlotError(
+          { days: [1, 6, 7], startMinute: 600, endMinute: 660 },
+          { ...weekdays, firstDay: 5, dayCount: 4 },
+        ),
+      ).toBeNull();
     });
 
     it('should reject an event starting before the range', () => {
       expect(
-        eventSlotError({ day: 1, startMinute: 479, endMinute: 540 }, weekdays),
-      ).toBe('planning.event.out_of_range');
+        eventSlotError(
+          { days: [1], startMinute: 479, endMinute: 540 },
+          weekdays,
+        ),
+      ).toEqual({ code: 'planning.event.out_of_range' });
     });
 
     it('should reject an event ending after the range', () => {
       expect(
         eventSlotError(
-          { day: 1, startMinute: 1020, endMinute: 1081 },
+          { days: [1], startMinute: 1020, endMinute: 1081 },
           weekdays,
         ),
-      ).toBe('planning.event.out_of_range');
+      ).toEqual({ code: 'planning.event.out_of_range' });
     });
 
     it('should accept an event exactly on the range bounds', () => {
       expect(
-        eventSlotError({ day: 5, startMinute: 480, endMinute: 1080 }, weekdays),
+        eventSlotError(
+          { days: [5], startMinute: 480, endMinute: 1080 },
+          weekdays,
+        ),
       ).toBeNull();
     });
 
     it('should accept minute-precise times', () => {
       expect(
-        eventSlotError({ day: 3, startMinute: 967, endMinute: 1078 }, weekdays),
+        eventSlotError(
+          { days: [3], startMinute: 967, endMinute: 1078 },
+          weekdays,
+        ),
       ).toBeNull();
     });
 
-    it('should report the time range first, then the day, then the range', () => {
+    it('should report the time range first, then the days, then the range', () => {
       expect(
         eventSlotError(
-          { day: 6, startMinute: 1200, endMinute: 1100 },
+          { days: [6], startMinute: 1200, endMinute: 1100 },
           weekdays,
         ),
-      ).toBe('planning.event.invalid_time_range');
+      ).toEqual({ code: 'planning.event.invalid_time_range' });
       expect(
         eventSlotError(
-          { day: 6, startMinute: 1100, endMinute: 1200 },
+          { days: [6], startMinute: 1100, endMinute: 1200 },
           weekdays,
         ),
-      ).toBe('planning.event.outside_days');
+      ).toEqual({ code: 'planning.event.outside_days', params: { day: 6 } });
     });
   });
 });

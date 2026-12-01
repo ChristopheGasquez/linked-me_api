@@ -22,6 +22,8 @@ type Frame = Pick<
   'name' | 'firstDay' | 'dayCount' | 'startMinute' | 'endMinute'
 >;
 
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+
 const frameData = (dto: Frame): Frame => ({
   name: dto.name,
   firstDay: dto.firstDay,
@@ -66,8 +68,17 @@ export class PlanningsService {
         });
       }
       const error = eventSlotError(event, dto);
-      if (error) throw planningBadRequest(error, { index });
+      if (error) {
+        throw planningBadRequest(error.code, { ...error.params, index });
+      }
     });
+
+    const blocks = events.reduce((sum, e) => sum + e.days.length, 0);
+    if (blocks > C.MAX_EVENTS_PER_PLANNING) {
+      throw planningConflict(Codes.PLANNING_LIMIT_EVENTS, {
+        max: C.MAX_EVENTS_PER_PLANNING,
+      });
+    }
 
     const count = await this.prisma.planning.count({ where: { ownerId } });
     if (count >= C.MAX_PLANNINGS_PER_USER) {
@@ -103,7 +114,7 @@ export class PlanningsService {
               e.categoryIndex != null
                 ? planning.categories[e.categoryIndex].id
                 : null,
-            day: e.day,
+            days: e.days,
             startMinute: e.startMinute,
             endMinute: e.endMinute,
             title: e.title,
@@ -184,18 +195,39 @@ export class PlanningsService {
     }
   }
 
-  // Removed days and events fully outside the range are deleted,
-  // events partly outside the range are clipped to it
+  // Removed days leave each event, which is deleted only when no day is left;
+  // events fully outside the range are deleted, events partly outside are clipped
   private async fitEventsToFrame(
     tx: Prisma.TransactionClient,
     planningId: string,
     frame: Frame,
   ) {
+    const days = planningDays(frame);
+    const events = await tx.planningEvent.findMany({
+      where: {
+        planningId,
+        days: { hasSome: ALL_DAYS.filter((d) => !days.includes(d)) },
+      },
+      select: { id: true, days: true },
+    });
+    const emptied: string[] = [];
+    for (const event of events) {
+      const kept = event.days.filter((d) => days.includes(d));
+      if (kept.length === 0) {
+        emptied.push(event.id);
+      } else {
+        await tx.planningEvent.update({
+          where: { id: event.id },
+          data: { days: kept },
+        });
+      }
+    }
+
     await tx.planningEvent.deleteMany({
       where: {
         planningId,
         OR: [
-          { day: { notIn: planningDays(frame) } },
+          { id: { in: emptied } },
           { endMinute: { lte: frame.startMinute } },
           { startMinute: { gte: frame.endMinute } },
         ],
