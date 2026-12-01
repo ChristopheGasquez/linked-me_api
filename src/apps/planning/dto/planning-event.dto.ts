@@ -1,8 +1,14 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -10,6 +16,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { Trim } from '../../../common/validators/transforms.js';
 import { ApiIdProperty } from '../../../common/swagger/api-id-property.decorator.js';
@@ -25,18 +32,40 @@ const TrimToNull = () =>
 const IsOptionalNotNull = () =>
   ValidateIf((_: object, value: unknown) => value !== undefined);
 
+// Days are stored and returned in ISO order
+const IsEventDays = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      Array.isArray(value)
+        ? [...(value as number[])].sort((a, b) => a - b)
+        : value,
+    ),
+    IsArray(),
+    ArrayMinSize(1),
+    ArrayMaxSize(C.DAY_MAX),
+    ArrayUnique(),
+    IsInt({ each: true }),
+    Min(C.DAY_MIN, { each: true }),
+    Max(C.DAY_MAX, { each: true }),
+  );
+
+const daysSchema = {
+  type: 'array',
+  items: { type: 'integer', minimum: C.DAY_MIN, maximum: C.DAY_MAX },
+  minItems: 1,
+  maxItems: C.DAY_MAX,
+  uniqueItems: true,
+  example: [1, 2, 3, 4, 5],
+} as const;
+
 class PlanningEventFieldsDto {
   @ApiProperty({
-    example: 1,
-    minimum: C.DAY_MIN,
-    maximum: C.DAY_MAX,
+    ...daysSchema,
     description:
-      'ISO day (1 = Monday ... 7 = Sunday), one of the planning days',
+      'ISO days (1 = Monday ... 7 = Sunday), each one of the planning days; several days form a series. Returned sorted',
   })
-  @IsInt()
-  @Min(C.DAY_MIN)
-  @Max(C.DAY_MAX)
-  day: number;
+  @IsEventDays()
+  days: number[];
 
   @ApiProperty({
     example: 510,
@@ -125,12 +154,13 @@ export class InitialPlanningEventDto extends PlanningEventFieldsDto {
 }
 
 export class UpdatePlanningEventDto {
-  @ApiPropertyOptional({ minimum: C.DAY_MIN, maximum: C.DAY_MAX })
+  @ApiPropertyOptional({
+    ...daysSchema,
+    description: 'Replaces the whole list of days',
+  })
   @IsOptionalNotNull()
-  @IsInt()
-  @Min(C.DAY_MIN)
-  @Max(C.DAY_MAX)
-  day?: number;
+  @IsEventDays()
+  days?: number[];
 
   @ApiPropertyOptional({ minimum: 0, maximum: C.MINUTES_PER_DAY - 1 })
   @IsOptionalNotNull()
@@ -186,9 +216,32 @@ export class UpdatePlanningEventDto {
   description?: string | null;
 }
 
+export class DetachPlanningEventDto {
+  @ApiProperty({
+    example: 3,
+    minimum: C.DAY_MIN,
+    maximum: C.DAY_MAX,
+    description: 'Day leaving the series; must be one of its days',
+  })
+  @IsInt()
+  @Min(C.DAY_MIN)
+  @Max(C.DAY_MAX)
+  day: number;
+
+  @ApiProperty({
+    type: () => CreatePlanningEventDto,
+    description:
+      'Event created in place of the day (usually a single day, not necessarily the same one)',
+  })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CreatePlanningEventDto)
+  event: CreatePlanningEventDto;
+}
+
 export class PlanningEventResponseDto {
   @ApiIdProperty() id: string;
-  @ApiProperty({ example: 1 }) day: number;
+  @ApiProperty({ type: [Number], example: [1, 2, 3, 4, 5] }) days: number[];
   @ApiProperty({ example: 510 }) startMinute: number;
   @ApiProperty({ example: 990 }) endMinute: number;
   @ApiProperty({ example: 'École' }) title: string;
@@ -199,4 +252,15 @@ export class PlanningEventResponseDto {
   description: string | null;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
+}
+
+export class DetachPlanningEventResponseDto {
+  @ApiProperty({
+    type: () => PlanningEventResponseDto,
+    description: 'Series without the detached day',
+  })
+  series: PlanningEventResponseDto;
+
+  @ApiProperty({ type: () => PlanningEventResponseDto })
+  event: PlanningEventResponseDto;
 }

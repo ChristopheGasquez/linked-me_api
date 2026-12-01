@@ -40,7 +40,7 @@ model PlanningEvent {
   planning    Planning          @relation(fields: [planningId], references: [id], onDelete: Cascade)
   categoryId  String?           @db.Uuid
   category    PlanningCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  day         Int               @db.SmallInt
+  days        Int[]             @db.SmallInt
   startMinute Int               @db.SmallInt
   endMinute   Int               @db.SmallInt
   title       String            @db.VarChar(100)
