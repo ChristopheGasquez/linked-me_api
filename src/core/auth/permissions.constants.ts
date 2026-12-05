@@ -1,4 +1,5 @@
 import { PlanningPermissions } from '../../apps/planning/planning.permissions.js';
+import { MotditPermissions } from '../../apps/motdit/motdit.permissions.js';
 
 // All application permissions — used by seed, guards and controllers
 export const Permissions = {
@@ -38,6 +39,7 @@ export const Permissions = {
 
   // Apps
   ...PlanningPermissions,
+  ...MotditPermissions,
 } as const;
 
 // Utility type: union of all permission values

@@ -1323,6 +1323,176 @@
 			]
 		},
 		{
+			"name": "motdit",
+			"item": [
+				{
+					"name": "games",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/motdit/games",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"motdit",
+								"games"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"games\": [\n        {\n            \"id\": \"019aec6a-7b2c-7d4e-8f10-1a2b3c4d5e6f\",\n            \"lang\": \"fr\",\n            \"wordLength\": 6,\n            \"word\": \"JARDIN\",\n            \"result\": \"won\",\n            \"guesses\": [\n                \"JUPONS\",\n                \"JAMAIS\",\n                \"JARDIN\"\n            ],\n            \"firstLetterGiven\": true,\n            \"durationSeconds\": 72,\n            \"score\": 978,\n            \"scoreVersion\": 1,\n            \"fromGuest\": false,\n            \"playedAt\": \"2026-12-05T09:00:00.000Z\"\n        }\n    ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "cycles/:lang/:wordLength",
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/motdit/cycles/fr/6",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"motdit",
+								"cycles",
+								"fr",
+								"6"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"resetAt\": \"2026-12-05T09:02:11.000Z\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "sync",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/motdit/sync?",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"motdit",
+								"sync"
+							],
+							"query": [
+								{
+									"key": "since",
+									"value": "2026-12-05T08:30:57.000Z",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "stats",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/motdit/stats?lang=fr&wordLength=6",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"motdit",
+								"stats"
+							],
+							"query": [
+								{
+									"key": "lang",
+									"value": "fr"
+								},
+								{
+									"key": "wordLength",
+									"value": "6"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "games",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/motdit/games?page=1&limit=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"motdit",
+								"games"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "20"
+								},
+								{
+									"key": "lang",
+									"value": "fr",
+									"disabled": true
+								},
+								{
+									"key": "wordLength",
+									"value": "6",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "data",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/motdit/data",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"motdit",
+								"data"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
 			"name": "Swagger",
 			"item": [
 				{

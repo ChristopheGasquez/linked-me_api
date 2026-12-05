@@ -8,7 +8,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "planning"]
+  schemas  = ["public", "planning", "motdit"]
 }
 
 // Table des utilisateurs

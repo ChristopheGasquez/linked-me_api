@@ -9,6 +9,8 @@ import { ResponseCodes } from './common/constants/response-codes.js';
 import { AuditAction } from './core/audit/audit-actions.constants.js';
 import { PlanningModule } from './apps/planning/planning.module.js';
 import { PlanningConstants } from './apps/planning/planning.constants.js';
+import { MotditModule } from './apps/motdit/motdit.module.js';
+import { MotditConstants } from './apps/motdit/motdit.constants.js';
 import { UUID_V7_EXAMPLE } from './common/swagger/api-id-property.decorator.js';
 
 const SWAGGER_SECTIONS = [
@@ -24,6 +26,11 @@ const SWAGGER_SECTIONS = [
     description: 'Planning app: weekly plannings, categories, events',
   },
   {
+    label: 'Mot Dit API',
+    path: '/docs/motdit',
+    description: 'Mot Dit word game: games, word cycles, sync, stats',
+  },
+  {
     label: 'Constants',
     path: '/docs/constants',
     description: 'Response codes and shared constants',
@@ -34,6 +41,7 @@ type OperationExtensions = {
   tags?: string[];
   description?: string;
   parameters?: {
+    name?: string;
     in?: string;
     description?: string;
     schema?: Record<string, unknown>;
@@ -116,6 +124,9 @@ function injectRealmPermissionsInTags(document: OpenAPIObject): void {
   }
 }
 
+// "id", "eventId", "sessionId"...: other path params (e.g. lang) keep their own schema
+const isIdParam = (name = '') => name === 'id' || name.endsWith('Id');
+
 function documentPathIdsAsUuid(document: OpenAPIObject): void {
   for (const pathItem of Object.values(document.paths)) {
     for (const [method, operation] of Object.entries(
@@ -123,7 +134,7 @@ function documentPathIdsAsUuid(document: OpenAPIObject): void {
     )) {
       if (!HTTP_METHODS.includes(method)) continue;
       for (const param of operation.parameters ?? []) {
-        if (param.in !== 'path') continue;
+        if (param.in !== 'path' || !isIdParam(param.name)) continue;
         param.schema = {
           ...param.schema,
           type: 'string',
@@ -215,6 +226,25 @@ export function setupSwagger(app: INestApplication): void {
   );
   SwaggerModule.setup('docs/planning', app, planningDocument);
 
+  // Mot Dit app doc
+  const motditDocument = buildDocument(
+    app,
+    SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder()
+        .setTitle('linked-me — Mot Dit API')
+        .setDescription(
+          'Mot Dit word game: finished games, word cycles, sync, stats, history' +
+            swaggerNav('/docs/motdit'),
+        )
+        .setVersion('1.0')
+        .addCookieAuth('__Host-access_token')
+        .build(),
+      { include: [MotditModule] },
+    ),
+  );
+  SwaggerModule.setup('docs/motdit', app, motditDocument);
+
   // Constants doc — response codes and shared constants
   const constantsDocument = buildDocument(
     app,
@@ -255,6 +285,20 @@ export function setupSwagger(app: INestApplication): void {
           Object.entries(PlanningConstants).map(([key, value]) => [
             key,
             { type: 'integer', example: value },
+          ]),
+        ),
+      },
+      MotditConstants: {
+        description: 'Mot Dit limits, sync settings and score coefficients',
+        type: 'object',
+        properties: Object.fromEntries(
+          Object.entries(MotditConstants).map(([key, value]) => [
+            key,
+            // SCORE_NO_FIRST_LETTER_MULTIPLIER is 1.2
+            {
+              type: Number.isInteger(value) ? 'integer' : 'number',
+              example: value,
+            },
           ]),
         ),
       },
