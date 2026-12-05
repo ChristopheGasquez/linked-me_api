@@ -38,6 +38,7 @@ async function main() {
     Permissions.PROFILE_UPDATE_OWN,
     Permissions.PROFILE_DELETE_OWN,
     Permissions.REALM_PLANNING,
+    Permissions.REALM_MOTDIT,
   ];
   const adminPermissions = permissions; // Admin a toutes les permissions
 

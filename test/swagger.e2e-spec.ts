@@ -2,6 +2,7 @@ import request from 'supertest';
 import { ResponseCodes } from '../src/common/constants/response-codes.js';
 import { Permissions } from '../src/core/auth/permissions.constants.js';
 import { PlanningConstants } from '../src/apps/planning/planning.constants.js';
+import { MotditConstants } from '../src/apps/motdit/motdit.constants.js';
 import { AuditAction } from '../src/core/audit/audit-actions.constants.js';
 import { createTestApp, type TestApp } from './setup/app.factory.js';
 
@@ -30,6 +31,7 @@ describe('Swagger docs (e2e)', () => {
   let global: OpenApiDoc;
   let core: OpenApiDoc;
   let planning: OpenApiDoc;
+  let motdit: OpenApiDoc;
   let constants: OpenApiDoc;
 
   const fetchDoc = async (url: string) =>
@@ -40,6 +42,7 @@ describe('Swagger docs (e2e)', () => {
     global = await fetchDoc('/docs-json');
     core = await fetchDoc('/docs/core-json');
     planning = await fetchDoc('/docs/planning-json');
+    motdit = await fetchDoc('/docs/motdit-json');
     constants = await fetchDoc('/docs/constants-json');
   });
 
@@ -50,6 +53,7 @@ describe('Swagger docs (e2e)', () => {
       '/docs',
       '/docs/core',
       '/docs/planning',
+      '/docs/motdit',
       '/docs/constants',
     ]) {
       const res = await request(t.http).get(url).redirects(1);
@@ -100,6 +104,18 @@ describe('Swagger docs (e2e)', () => {
       expect(
         constants.components?.schemas?.PlanningConstants?.properties?.COLOR_MAX,
       ).toEqual({ type: 'integer', example: 10 });
+    });
+
+    it('exposes the Mot Dit constants, the score multiplier as a number', () => {
+      const properties =
+        constants.components?.schemas?.MotditConstants?.properties;
+
+      expect(Object.keys(properties)).toEqual(Object.keys(MotditConstants));
+      expect(properties.MAX_TRIES).toEqual({ type: 'integer', example: 6 });
+      expect(properties.SCORE_NO_FIRST_LETTER_MULTIPLIER).toEqual({
+        type: 'number',
+        example: 1.2,
+      });
     });
 
     it('contains no endpoint', () => {
@@ -155,8 +171,10 @@ describe('Swagger docs (e2e)', () => {
           ),
       );
 
-    it('documents every path parameter as a UUID v7 string', () => {
-      const params = pathParams(global);
+    it('documents every id path parameter as a UUID v7 string', () => {
+      const params = pathParams(global).filter(
+        (p) => p.name === 'id' || p.name.endsWith('Id'),
+      );
 
       expect(params.length).toBeGreaterThan(0);
       for (const param of params) {
@@ -178,6 +196,27 @@ describe('Swagger docs (e2e)', () => {
         ['id', 'uuid'],
         ['sessionId', 'uuid'],
       ]);
+    });
+
+    it('keeps the own schema of the other path parameters (PUT /motdit/cycles/{lang}/{wordLength})', () => {
+      const op = global.paths['/motdit/cycles/{lang}/{wordLength}'].put as {
+        parameters: { name: string; in: string; schema: any }[];
+      };
+      const params = Object.fromEntries(
+        op.parameters
+          .filter((p) => p.in === 'path')
+          .map((p) => [p.name, p.schema]),
+      );
+
+      expect(params.lang).not.toHaveProperty('format');
+      expect(params.lang).toMatchObject({
+        $ref: expect.stringMatching(/MotditLang$/),
+      });
+      expect(params.wordLength).toEqual({
+        type: 'number',
+        minimum: 5,
+        maximum: 8,
+      });
     });
   });
 
@@ -273,6 +312,17 @@ describe('Swagger docs (e2e)', () => {
       expect(planningRoutes.length).toBeGreaterThan(0);
       expect([...operationsOf(planning)].sort()).toEqual(
         [...new Set(planningRoutes)].sort(),
+      );
+    });
+
+    it('/docs/motdit documents every Mot Dit route and only them', () => {
+      const motditRoutes = appRoutes().filter((route: string) =>
+        /^\w+ \/motdit(\/|$)/.test(route),
+      );
+
+      expect(motditRoutes.length).toBeGreaterThan(0);
+      expect([...operationsOf(motdit)].sort()).toEqual(
+        [...new Set(motditRoutes)].sort(),
       );
     });
 

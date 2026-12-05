@@ -17,6 +17,7 @@ import { TasksModule } from './core/tasks/tasks.module.js';
 import { AuditModule } from './core/audit/audit.module.js';
 import { TurnstileModule } from './core/turnstile/turnstile.module.js';
 import { PlanningModule } from './apps/planning/planning.module.js';
+import { MotditModule } from './apps/motdit/motdit.module.js';
 import { THROTTLE } from './common/constants.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { THROTTLE } from './common/constants.js';
     AuditModule,
     TurnstileModule,
     PlanningModule,
+    MotditModule,
   ],
   controllers: [AppController],
   providers: [

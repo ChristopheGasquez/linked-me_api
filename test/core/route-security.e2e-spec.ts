@@ -19,7 +19,12 @@ import { createUserWithPermissions } from '../setup/permissions.helper.js';
  */
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
-type Route = { method: Method; path: string };
+type Route = {
+  method: Method;
+  path: string;
+  /** Route pattern for the inventory when path params are not UUIDs. */
+  template?: string;
+};
 type ProtectedRoute = Route & {
   permissions: readonly Permission[];
   /** The call deletes the calling user: use a dedicated one. */
@@ -71,6 +76,18 @@ const PROTECTED_ROUTES: ProtectedRoute[] = [
     method: 'delete',
     path: `/plannings/${NO_ID}/events/${NO_ID}`,
     permissions: [P.REALM_PLANNING],
+  },
+  // Mot Dit app
+  { method: 'post', path: '/motdit/games', permissions: [P.REALM_MOTDIT] },
+  { method: 'get', path: '/motdit/sync', permissions: [P.REALM_MOTDIT] },
+  { method: 'get', path: '/motdit/stats', permissions: [P.REALM_MOTDIT] },
+  { method: 'get', path: '/motdit/games', permissions: [P.REALM_MOTDIT] },
+  { method: 'delete', path: '/motdit/data', permissions: [P.REALM_MOTDIT] },
+  {
+    method: 'put',
+    path: '/motdit/cycles/fr/6',
+    template: '/motdit/cycles/:lang/:wordLength',
+    permissions: [P.REALM_MOTDIT],
   },
   // Admin — roles
   {
@@ -312,7 +329,7 @@ describe('Route security (e2e)', () => {
       ...PROTECTED_ROUTES,
       ...AUTHENTICATED_ROUTES,
       ...PUBLIC_ROUTES,
-    ].map((r) => `${r.method.toUpperCase()} ${pattern(r.path)}`);
+    ].map((r) => `${r.method.toUpperCase()} ${pattern(r.template ?? r.path)}`);
 
     expect(new Set(listed).size).toBe(listed.length); // no duplicates
     expect([...appRoutes].sort()).toEqual([...listed].sort());
