@@ -148,6 +148,7 @@ Swagger is available when `SWAGGER_ENABLED=true` (disabled by default):
 - `/docs` — full API documentation
 - `/docs/core` — core (auth, profiles, admin, audit, tasks)
 - `/docs/planning` — planning app (plannings, categories, events)
+- `/docs/motdit` — Mot Dit word game (games, word cycles, sync, stats, history)
 - `/docs/constants` — response codes (for client-side i18n)
 
 A Postman collection is available in [`docs/`](docs/) for testing all endpoints.
@@ -300,14 +301,16 @@ src/
 │   ├── tasks/          #   Scheduled tasks (cron jobs + manual trigger endpoints)
 │   └── prisma/         #   PrismaModule (service + connection)
 ├── apps/               # Business app modules, each with its own route prefix
-│   └── planning/       #   Weekly plannings (/plannings)
+│   ├── planning/       #   Weekly plannings (/plannings)
+│   └── motdit/         #   Mot Dit word game (/motdit)
 ├── common/             # Shared utilities (pagination, DTOs)
 ├── app.module.ts       # Root module
 └── main.ts             # Bootstrap
 prisma/
 ├── schema/             # Prisma schema, one file per area
 │   ├── core.prisma     #   generator, datasource, core models (Postgres schema "public")
-│   └── planning.prisma #   planning app models (Postgres schema "planning")
+│   ├── planning.prisma #   planning app models (Postgres schema "planning")
+│   └── motdit.prisma   #   Mot Dit app models (Postgres schema "motdit")
 └── migrations/
 ```
 

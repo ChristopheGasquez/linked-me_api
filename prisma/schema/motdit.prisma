@@ -1,0 +1,62 @@
+// Mot Dit app (src/apps/motdit). Self-contained in the "motdit" Postgres
+// schema: no relation to core models (ownerId is a plain user id) so the app
+// can be moved to its own database.
+
+enum MotditLang {
+  fr
+  en
+
+  @@schema("motdit")
+}
+
+enum MotditGameResult {
+  won
+  lost
+  abandoned
+
+  @@schema("motdit")
+}
+
+model MotditGame {
+  // Created by the device when the game starts: makes uploads idempotent
+  id               String           @id @db.Uuid
+  ownerId          String           @db.Uuid
+  lang             MotditLang
+  wordLength       Int              @db.SmallInt
+  word             String           @db.VarChar(8)
+  result           MotditGameResult
+  guesses          String[]         @db.VarChar(8)
+  firstLetterGiven Boolean
+  durationSeconds  Int
+  score            Int
+  scoreVersion     Int              @db.SmallInt
+  fromGuest        Boolean          @default(false)
+  playedAt         DateTime
+  receivedAt       DateTime         @default(now())
+
+  @@index([ownerId, lang, wordLength, playedAt])
+  @@index([ownerId, receivedAt])
+  @@map("games")
+  @@schema("motdit")
+}
+
+model MotditWordCycle {
+  ownerId    String     @db.Uuid
+  lang       MotditLang
+  wordLength Int        @db.SmallInt
+  resetAt    DateTime
+  // When the latest reset reached the server: used by the delta sync
+  receivedAt DateTime
+
+  @@id([ownerId, lang, wordLength])
+  @@map("word_cycles")
+  @@schema("motdit")
+}
+
+model MotditPlayerReset {
+  ownerId String   @id @db.Uuid
+  resetAt DateTime
+
+  @@map("player_resets")
+  @@schema("motdit")
+}

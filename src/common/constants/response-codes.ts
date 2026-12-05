@@ -1,4 +1,5 @@
 import { PlanningResponseCodes } from '../../apps/planning/planning.response-codes.js';
+import { MotditResponseCodes } from '../../apps/motdit/motdit.response-codes.js';
 
 export const ResponseCodes = {
   // ─── Throttle ─────────────────────────────────────────────
@@ -83,4 +84,5 @@ export const ResponseCodes = {
 
   // ─── Apps ────────────────────────────────────────────────
   ...PlanningResponseCodes,
+  ...MotditResponseCodes,
 } as const;

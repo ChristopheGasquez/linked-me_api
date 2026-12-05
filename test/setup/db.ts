@@ -10,6 +10,9 @@ export async function cleanDatabase(prisma: PrismaService): Promise<void> {
     prisma.auditLog.deleteMany(),
     // planning app: categories and events cascade
     prisma.planning.deleteMany(),
+    prisma.motditGame.deleteMany(),
+    prisma.motditWordCycle.deleteMany(),
+    prisma.motditPlayerReset.deleteMany(),
     // cascades refresh tokens, email verifications, password resets, user roles
     prisma.user.deleteMany({ where: { email: { not: adminEmail } } }),
     // admin's own sessions and reset requests
